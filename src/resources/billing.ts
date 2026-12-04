@@ -11,10 +11,10 @@ export class Billing {
   }
 
   /**
-   * Create checkout for a user-chosen new plan, or omit plan for the existing
-   * customer's billing portal. Passing plan for an active subscription can
-   * change it and charge prorated payment immediately; obtain charge approval.
-   * The returned URL alone does not confirm payment. Do not retry unknown writes.
+   * A link the account owner opens in a browser: the pricing page, opened on
+   * the plan asked for, or with no plan the existing customer's billing portal.
+   * It never changes a subscription or charges a card, and the URL alone does
+   * not confirm payment.
    */
   async upgradeLink(params: UpgradeLinkParams = {}): Promise<MigmaResult<UpgradeLink>> {
     return this.client.post<UpgradeLink>('/billing/upgrade-link', params as unknown as Record<string, unknown>);
