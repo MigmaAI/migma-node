@@ -20,7 +20,6 @@ export * from './metrics';
 export * from './automations';
 export * from './workspaces';
 export * from './connected-tools';
-export * from './websites';
 export * from './forms';
 export * from './goals';
 export * from './landing-pages';

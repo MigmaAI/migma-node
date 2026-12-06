@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { CallOptions, MigmaClient } from '../client';
-import type { Automation, AutomationCapabilities, AutomationEventTrigger, AutomationGeneration, AutomationGenerateParams, AutomationGraph, AutomationListPage, AutomationListParams, AutomationMetrics, AutomationReport, AutomationReportParams, AutomationRun, AutomationRunDetail, AutomationRuns, AutomationTriggerEvents, AutomationDryRun, AutomationValidation } from '../types/automations';
+import type { Automation, AutomationActivation, AutomationOpenRunChoice, AutomationCapabilities, AutomationEventTrigger, AutomationGeneration, AutomationGenerateParams, AutomationGraph, AutomationListPage, AutomationListParams, AutomationMetrics, AutomationReport, AutomationReportParams, AutomationRun, AutomationRunDetail, AutomationRuns, AutomationTriggerEvents, AutomationDryRun, AutomationValidation } from '../types/automations';
 
 /**
  * Conversational drafts and their execution state use the same API as chat.
@@ -70,16 +70,20 @@ export class Automations {
     return this.client.post<AutomationDryRun>(`/automations/${encodeURIComponent(id)}/simulation`, undefined, options);
   }
 
-  /** Call only after the user requests activation of this exact reviewed definition. */
-  activate(id: string, params: { confirmed: true; expectedDefinitionHash: string }, options?: CallOptions) {
-    return this.client.post<Automation>(`/automations/${encodeURIComponent(id)}/activate`, params, this.keyed(options));
+  /**
+   * Call only after the user requests activation of this exact reviewed definition.
+   * Contacts part-way through finish on the version they started on; pass
+   * `openRuns: 'move'` only when the user chose to move waiting contacts to it.
+   */
+  activate(id: string, params: { confirmed: true; expectedDefinitionHash: string; openRuns?: AutomationOpenRunChoice }, options?: CallOptions) {
+    return this.client.post<AutomationActivation>(`/automations/${encodeURIComponent(id)}/activate`, params, this.keyed(options));
   }
 
   pause(id: string, options?: CallOptions) {
     return this.client.post<Automation>(`/automations/${encodeURIComponent(id)}/pause`, undefined, this.keyed(options));
   }
 
-  /** Draft or paused flows with no contacts in progress. */
+  /** Draft or paused flows; contacts in progress keep the version they started on. */
   updateTrigger(id: string, trigger: AutomationEventTrigger, expectedDefinitionHash: string, options?: CallOptions) {
     return this.client.put<Automation>(`/automations/${encodeURIComponent(id)}/trigger`, { trigger, expectedDefinitionHash }, this.keyed(options));
   }

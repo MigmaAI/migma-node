@@ -161,7 +161,20 @@ export interface AutomationGeneration {
 export interface AutomationValidation {
   ready: boolean;
   checklist: AutomationCheck[];
-  activation: { requiresConfirmation: boolean; link: string };
+  activation: {
+    requiresConfirmation: boolean;
+    link: string;
+    /** Present when contacts are part-way through; `capped` means there are more than `count`. */
+    openRuns?: { count: number; capped: boolean };
+  };
+}
+
+/** What happens to contacts part-way through when a changed flow is turned on. */
+export type AutomationOpenRunChoice = 'stay' | 'move';
+
+export interface AutomationActivation extends Automation {
+  /** Present when contacts were part-way through: how many moved and how many stay on their version. */
+  openRuns?: { moved: number; stayed: number; stayedCapped: boolean };
 }
 
 /** One sample contact through the saved flow, clock fast-forwarded. Nothing is sent. */
@@ -263,7 +276,8 @@ export interface FlowReportNode extends Partial<FlowReportCounts> {
   campaignId?: string;
   /** Every campaign version of this step. */
   campaignIds: string[];
-  variants?: Array<FlowReportCounts & { id: string; name: string; subject?: string; weight: number; campaignId?: string; campaignIds: string[]; winner: boolean }>;
+  /** One row per version of the step's email. `segmentId` is set on a version sent to a saved segment (a persona); the version for everyone else has none. */
+  variants?: Array<FlowReportCounts & { id: string; name: string; subject?: string; weight: number; segmentId?: string; campaignId?: string; campaignIds: string[]; winner: boolean }>;
   reporting: { status: string; source: string; reason?: string };
 }
 
