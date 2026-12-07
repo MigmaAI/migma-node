@@ -457,9 +457,10 @@ await migma.campaigns.schedule(campaign.id, {
 const { data: stats } = await migma.campaigns.stats(campaign.id);
 console.log(stats?.openRate, stats?.clickRate, stats?.lastUpdated);
 
-// Per-recipient logs, cursor-paginated and optionally filtered by status
+// Per-recipient logs, cursor-paginated and optionally filtered by status and inbox provider
 const { data: logs } = await migma.campaigns.logs(campaign.id, {
   status: 'opened',
+  provider: 'gmail', // gmail | outlook | yahoo | apple | other
   limit: 50,
 });
 for (const row of logs?.emails ?? []) {
@@ -473,9 +474,17 @@ if (logs?.hasMore) {
 Campaign stats are sourced from the email tracking worker and cached on the
 campaign, so they can lag live activity. `botOpens`, `botClicks`, and `mppOpens`
 reflect Apple Mail Privacy Protection and bot detection when that data is
-available. Log rows come straight from the tracking store, so their field names
-are `snake_case` (`to_email`, `opened_at`, `bounce_type`) unlike the rest of the
-API.
+available. `complaints` counts people who marked the campaign as spam; it is
+absent or `null`, never `0`, when Migma cannot count them. Log rows come straight
+from the tracking store, so their field names are `snake_case` (`to_email`,
+`opened_at`, `bounce_type`) unlike the rest of the API.
+
+Log `status` takes `sent`, `delivered`, `opened`, `clicked`, `bounced`,
+`complained`, `suppressed`, `queued` or `retrying`. `retrying` lists people whose
+inbox asked to try again later and who have not received the email yet; their
+rows read `sent`. A campaign sent through your own Resend, SendGrid or Mailgun
+account before 25 September 2026 cannot be filtered by `provider` or `retrying`:
+the call returns a 400 error instead of an unfiltered page.
 
 [Campaigns Guide](https://docs.migma.ai/campaigns/overview)
 
