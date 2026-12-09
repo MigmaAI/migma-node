@@ -107,6 +107,8 @@ export interface CampaignStats {
   totalClicks: number;
   unsubscribes: number;
   bounces: number;
+  /** People who marked the campaign as spam. Absent or null when Migma cannot count them for this campaign; never 0 then. */
+  complaints?: number | null;
   /** 0-100 */
   openRate: number;
   /** 0-100 */
@@ -147,10 +149,35 @@ export interface CampaignLog {
   created_at: string;
 }
 
+/**
+ * `opened` and `clicked` match anyone who opened or clicked, whatever their delivery status. `retrying` matches people
+ * whose inbox asked to try again later and who have not received the email yet; their rows read `sent`. `queued`
+ * returns sends not yet handed to the provider, which are left out otherwise.
+ */
+export type CampaignLogStatus =
+  | 'sent'
+  | 'delivered'
+  | 'opened'
+  | 'clicked'
+  | 'bounced'
+  | 'complained'
+  | 'suppressed'
+  | 'queued'
+  | 'retrying';
+
+/** The recipient's inbox provider, from their address. `other` is every address outside the four named providers. */
+export type InboxProvider = 'gmail' | 'outlook' | 'yahoo' | 'apple' | 'other';
+
+/**
+ * A campaign sent through your own Resend, SendGrid or Mailgun account before 25 September 2026 cannot be filtered by
+ * `provider` or `status: 'retrying'`: the call returns an error with `statusCode` 400 instead of an unfiltered page.
+ */
 export interface CampaignLogsParams {
   limit?: number;
   cursor?: string;
-  status?: 'delivered' | 'opened' | 'clicked' | 'bounced' | 'complained';
+  status?: CampaignLogStatus;
+  /** Only recipients whose address is at this inbox provider. Combines with `status`. */
+  provider?: InboxProvider;
 }
 
 export interface CampaignLogsResponse {
