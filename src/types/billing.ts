@@ -8,30 +8,45 @@ export interface CreditStatus {
   monthlyCreditsRemaining: number;
 }
 
+/** Plans are sold as Start, Pro and Max. An older plan name opens the plan that replaced it. */
 export type UpgradePlan =
+  | 'start'
+  | 'pro'
+  | 'max'
+  | 'start_annual'
+  | 'pro_annual'
+  | 'max_annual'
+  /** @deprecated Opens Start. */
   | 'basic'
+  /** @deprecated Opens Pro. */
   | 'premium'
+  /** @deprecated Opens Max. */
   | 'business'
+  /** @deprecated Opens Start, billed yearly. */
   | 'basic_annual'
+  /** @deprecated Opens Pro, billed yearly. */
   | 'premium_annual'
+  /** @deprecated Opens Max, billed yearly. */
   | 'business_annual';
 
 export interface UpgradeLinkParams {
   /**
-   * User-chosen plan for new subscription checkout. Omit for an existing
-   * Stripe customer's billing portal. Passing plan for an active subscription
-   * can change it and charge immediately; requires explicit charge approval.
+   * Plan the pricing page opens on. Omit for an existing customer's billing
+   * portal. Asking for a link never changes a subscription or charges a card.
    */
   plan?: UpgradePlan;
 }
 
 export interface UpgradeLink {
-  /** Checkout, invoice, confirmation, or portal URL; not proof of payment. */
+  /** Pricing page or billing portal URL the account owner opens; not proof of payment. */
   url: string;
-  /** checkout includes an existing plan-change result; portal is the billing portal. */
-  kind: 'checkout' | 'portal';
-  /** Present when a new Stripe Checkout session was created. */
+  /**
+   * pricing is the pricing page, opened on the plan asked for; portal is the
+   * billing portal. checkout is no longer returned.
+   */
+  kind: 'pricing' | 'portal' | 'checkout';
+  /** @deprecated No longer returned. */
   sessionId?: string;
-  /** Migma checkout order id or Stripe invoice id for an existing plan change. */
+  /** @deprecated No longer returned. */
   orderId?: string;
 }

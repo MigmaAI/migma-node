@@ -161,6 +161,8 @@ const { data: project } = await migma.projects.importAndWait(
     onPoll: (status) => console.log(`${status.progress.percentage}%`),
   }
 );
+// A website you already have a brand for returns that brand: project.isExisting is true.
+// Pass allowDuplicate: true to save a second brand for the same website.
 ```
 
 [Projects API Reference](https://docs.migma.ai/api-reference/projects/list-projects)
@@ -307,6 +309,23 @@ await migma.sending.send({
 });
 ```
 
+Values in `variables` print exactly as typed, so HTML in a value shows as text. To send HTML you built on a single-recipient send, such as an order's item list or a tracking button, name the variable so it ends in `_html`, or pass it in `htmlVariables`:
+
+```typescript
+await migma.sending.send({
+  recipientType: 'email',
+  recipientEmail: 'user@example.com',
+  from: 'orders@yourdomain.com',
+  fromName: 'Your Company',
+  subject: 'Your order has shipped',
+  emailId: 'email_abc123',
+  variables: { order_number: '10482', items_html: '<ul><li>Blue mug x 2</li></ul>' },
+  htmlVariables: { tracking_button: '<a href="https://yourdomain.com/track/10482">Track your order</a>' },
+});
+```
+
+A name cannot be in both fields. Escape any text your own users typed before you place it in the HTML.
+
 [Sending API Reference](https://docs.migma.ai/api-reference/sending/send-email)
 
 ### Sending Metrics
@@ -438,9 +457,10 @@ await migma.campaigns.schedule(campaign.id, {
 const { data: stats } = await migma.campaigns.stats(campaign.id);
 console.log(stats?.openRate, stats?.clickRate, stats?.lastUpdated);
 
-// Per-recipient logs, cursor-paginated and optionally filtered by status
+// Per-recipient logs, cursor-paginated and optionally filtered by status and inbox provider
 const { data: logs } = await migma.campaigns.logs(campaign.id, {
   status: 'opened',
+  provider: 'gmail', // gmail | outlook | yahoo | apple | other
   limit: 50,
 });
 for (const row of logs?.emails ?? []) {
@@ -454,9 +474,17 @@ if (logs?.hasMore) {
 Campaign stats are sourced from the email tracking worker and cached on the
 campaign, so they can lag live activity. `botOpens`, `botClicks`, and `mppOpens`
 reflect Apple Mail Privacy Protection and bot detection when that data is
-available. Log rows come straight from the tracking store, so their field names
-are `snake_case` (`to_email`, `opened_at`, `bounce_type`) unlike the rest of the
-API.
+available. `complaints` counts people who marked the campaign as spam; it is
+absent or `null`, never `0`, when Migma cannot count them. Log rows come straight
+from the tracking store, so their field names are `snake_case` (`to_email`,
+`opened_at`, `bounce_type`) unlike the rest of the API.
+
+Log `status` takes `sent`, `delivered`, `opened`, `clicked`, `bounced`,
+`complained`, `suppressed`, `queued` or `retrying`. `retrying` lists people whose
+inbox asked to try again later and who have not received the email yet; their
+rows read `sent`. A campaign sent through your own Resend, SendGrid or Mailgun
+account before 25 September 2026 cannot be filtered by `provider` or `retrying`:
+the call returns a 400 error instead of an unfiltered page.
 
 [Campaigns Guide](https://docs.migma.ai/campaigns/overview)
 
@@ -586,6 +614,15 @@ const { data: png } = await migma.export.png('conversation_id');
 const { data: pdf } = await migma.export.pdf('conversation_id');
 const { data: klaviyo } = await migma.export.klaviyo('conversation_id', 'hybrid');
 const { data: mailchimp } = await migma.export.mailchimp('conversation_id');
+
+// Create the template in the brand's connected Klaviyo account, images hosted in Klaviyo.
+// Reuse the idempotency key when retrying, so a retry returns the same template.
+const { data: template } = await migma.export.pushToKlaviyo(
+  'conversation_id',
+  { name: 'Spring sale' },
+  { idempotencyKey: 'push-spring-sale-1' },
+);
+console.log(template.editorUrl, template.images.kept);
 ```
 
 [Export API Reference](https://docs.migma.ai/api-reference/export/list-export-formats)
@@ -710,7 +747,7 @@ await migma.images.updateLogos('proj_abc123', {
 | `migma.campaigns` | `list` `create` `get` `send` `schedule` `cancel` `stats` `logs` `archive` `unarchive` | [Campaigns](https://docs.migma.ai/campaigns/overview) |
 | `migma.validation` | `all` `compatibility` `links` `spelling` `deliverability` | [Validation](https://docs.migma.ai/api-reference/email-validation/run-all-validation-checks) |
 | `migma.previews` | `create` `get` `getStatus` `getDevice` `getSupportedDevices` `createAndWait` | [Previews](https://docs.migma.ai/api-reference/email-previews/create-email-preview) |
-| `migma.export` | `getFormats` `getStatus` `html` `pdf` `png` `klaviyo` `mailchimp` `hubspot` | [Export](https://docs.migma.ai/api-reference/export/list-export-formats) |
+| `migma.export` | `getFormats` `getStatus` `html` `pdf` `png` `klaviyo` `pushToKlaviyo` `mailchimp` `hubspot` | [Export](https://docs.migma.ai/api-reference/export/list-export-formats) |
 | `migma.domains` | `create` `list` `get` `verify` `update` `remove` `checkAvailability` `listManaged` `createManaged` `removeManaged` `provisionStream` `setup` | [Domains](https://docs.migma.ai/api-reference/domains/list-domains) |
 | `migma.webhooks` | `create` `list` `get` `update` `remove` `test` `getDeliveries` `getEvents` `getStats` | [Webhooks](https://docs.migma.ai/webhooks) |
 | `migma.knowledgeBase` | `list` `add` `update` `remove` | [API Ref](https://docs.migma.ai/api-reference/introduction) |
@@ -794,6 +831,10 @@ if (failed.length) throw new Error(`Broken on: ${failed.map((d) => d.deviceName)
 ```typescript
 const { data } = await migma.export.klaviyo(conversationId, 'hybrid');
 console.log('Download:', data.files[0].url);
+
+// Or straight into the brand's connected Klaviyo account
+const { data: template } = await migma.export.pushToKlaviyo(conversationId);
+console.log('Edit in Klaviyo:', template.editorUrl);
 ```
 
 ---

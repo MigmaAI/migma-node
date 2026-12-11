@@ -56,6 +56,7 @@ export class Campaigns {
       limit: params?.limit,
       cursor: params?.cursor,
       status: params?.status,
+      provider: params?.provider,
     });
   }
 
