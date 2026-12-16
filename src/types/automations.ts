@@ -117,14 +117,42 @@ export interface AutomationTriggerEvents {
   }>;
 }
 
-export interface AutomationGenerateParams {
+export type AutomationRecovery = 'shopify_checkout' | 'stripe_invoice';
+
+export interface AutomationProviderSetup {
+  provider: 'shopify' | 'stripe' | 'klaviyo';
+  projectId: string;
+  connection: 'not_connected' | 'needs_attention' | 'registered' | 'test' | 'check_access' | 'choose_account';
+  setupUrl: string;
+  ownerRequired: boolean;
+  deliveryVerified: false;
+  execution: 'migma';
+  nativeFlowAccess: 'unavailable' | 'read';
+  recovery?: AutomationRecovery;
+  checks: Array<{ topic: string; event: string; status: 'registered' | 'missing' | 'blocked' }>;
+  next: string;
+  limitations: string[];
+}
+
+export type AutomationGenerateParams = {
   projectId: string;
   brief: string;
   name?: string;
-  emailCount?: number;
-  /** Public HTTPS workflow screenshots; these describe the flow, not email artwork. */
-  imageUrls?: string[];
-}
+} & (
+  | {
+      recovery?: never;
+      emailCount?: number;
+      /** Public HTTPS screenshots of the workflow. */
+      imageUrls?: string[];
+    }
+  | {
+      /** Use the provider's recovery structure. The brief still supplies the email direction. */
+      recovery: AutomationRecovery;
+      /** Defaults to one reminder. */
+      emailCount?: 1 | 2;
+      imageUrls?: [];
+    }
+);
 
 export interface AutomationEventTrigger {
   type: 'event';
@@ -186,6 +214,15 @@ export interface AutomationDryRun {
   stoppedAt?: string;
   /** Up to 12 step titles; email steps read "Would send: <title>". */
   path: string[];
+}
+
+/** Recovery scenario results for the saved flow. No messages are delivered. */
+export interface AutomationRecoveryAudit {
+  provider: 'shopify' | 'stripe';
+  status: 'passed' | 'attention' | 'inconclusive';
+  scenarios: Array<{ scenario: string; status: string; emails: number; stoppedAt?: string }>;
+  issues: string[];
+  limitations: string[];
 }
 
 /** One contact's journey, in the same shape as the Migma dashboard. */

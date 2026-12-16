@@ -54,8 +54,12 @@ describe('X-Agent-Id', () => {
 
     await cursor.domains.list();
     await codex.domains.list();
+    await cursor.transport.get('/automations');
+    await codex.transport.get('/forms');
     await cursor.domains.list();
 
-    expect(fetchMock.mock.calls.map(([, init]) => init.headers['X-Agent-Id'])).toEqual(['ai:cursor', 'ai:codex', 'ai:cursor']);
+    expect(fetchMock.mock.calls.map(([, init]) => init.headers['X-Agent-Id'])).toEqual([
+      'ai:cursor', 'ai:codex', 'ai:cursor', 'ai:codex', 'ai:cursor',
+    ]);
   });
 });

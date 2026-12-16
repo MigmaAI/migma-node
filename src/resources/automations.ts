@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { CallOptions, MigmaClient } from '../client';
-import type { Automation, AutomationActivation, AutomationOpenRunChoice, AutomationCapabilities, AutomationEventTrigger, AutomationGeneration, AutomationGenerateParams, AutomationGraph, AutomationListPage, AutomationListParams, AutomationMetrics, AutomationReport, AutomationReportParams, AutomationRun, AutomationRunDetail, AutomationRuns, AutomationTriggerEvents, AutomationDryRun, AutomationValidation } from '../types/automations';
+import type { Automation, AutomationActivation, AutomationOpenRunChoice, AutomationCapabilities, AutomationEventTrigger, AutomationGeneration, AutomationGenerateParams, AutomationGraph, AutomationListPage, AutomationListParams, AutomationMetrics, AutomationProviderSetup, AutomationRecoveryAudit, AutomationReport, AutomationReportParams, AutomationRun, AutomationRunDetail, AutomationRuns, AutomationTriggerEvents, AutomationDryRun, AutomationValidation } from '../types/automations';
 
 /**
  * Conversational drafts and their execution state use the same API as chat.
@@ -22,6 +22,11 @@ export class Automations {
 
   capabilities(projectId: string) {
     return this.client.get<AutomationCapabilities>('/automations/capabilities', { projectId });
+  }
+
+  /** Read setup requirements for a brand without connecting or verifying event delivery. */
+  providerSetup(projectId: string, provider: AutomationProviderSetup['provider']) {
+    return this.client.get<AutomationProviderSetup>('/automations/provider-setup', { projectId, provider });
   }
 
   /** Events a trigger can listen to for this brand. */
@@ -68,6 +73,11 @@ export class Automations {
    */
   simulate(id: string, options?: Pick<CallOptions, 'maxRetries'>) {
     return this.client.post<AutomationDryRun>(`/automations/${encodeURIComponent(id)}/simulation`, undefined, options);
+  }
+
+  /** Simulate recovery scenarios on a saved Shopify checkout or Stripe invoice flow. No sends or writes. */
+  auditRecovery(id: string, options?: Pick<CallOptions, 'maxRetries'>) {
+    return this.client.post<AutomationRecoveryAudit>(`/automations/${encodeURIComponent(id)}/simulation`, { mode: 'recovery' }, options);
   }
 
   /**

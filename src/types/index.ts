@@ -18,6 +18,8 @@ export * from './images';
 export * from './campaigns';
 export * from './metrics';
 export * from './automations';
+export * from './flow-imports';
+export * from './events';
 export * from './workspaces';
 export * from './connected-tools';
 export * from './forms';

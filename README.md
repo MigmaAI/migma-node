@@ -97,10 +97,10 @@ await migma.sending.send({
 
 ## Features
 
-- Full coverage of all Migma API v1 endpoints (80+ methods across 16 resources)
+- Typed resources for Migma API v1, including contacts, events and automations
 - TypeScript-first with complete type definitions
 - `{ data, error }` return pattern — methods never throw
-- Automatic retries with exponential backoff on 5xx/429, except unsafe synchronous email edits
+- Automatic retries with backoff on eligible requests that return 5xx or 429
 - Polling helpers for async operations (email generation, project import, previews)
 - Zero runtime dependencies (uses native `fetch`)
 - Dual ESM + CommonJS support
@@ -260,6 +260,41 @@ await migma.contacts.create(
 ```
 
 [Contacts API Reference](https://docs.migma.ai/api-reference/contacts/get-contact)
+
+### Custom events
+
+Report [customer activity](https://docs.migma.ai/events) from your server with an `audience:write` key. Tracking can create a contact but never grants marketing consent. Use `mode: 'backfill'` for historical events. The default `live` mode can start active flows.
+
+```typescript
+const projectId = 'proj_abc123';
+const identifiers = { email: 'casey@example.com' };
+
+const trial = await migma.events.track({
+  projectId, name: 'trial.started', identifiers, mode: 'backfill',
+  occurredAt: '2026-07-03T12:00:00Z', dedupeKey: 'trial-10432',
+});
+if (trial.error) throw trial.error;
+if ('stored' in trial.data) {
+  console.log(trial.data.stored ? 'Stored' : 'Duplicate', trial.data.eventId);
+} else {
+  console.log('Accepted for processing', trial.data.eventId);
+}
+
+const batch = await migma.events.trackBatch({
+  projectId,
+  events: [
+    { name: 'trial.extended', identifiers, mode: 'backfill', occurredAt: '2026-07-10T12:00:00Z', dedupeKey: 'extension-10432' },
+    { name: 'trial.ended', identifiers, mode: 'backfill', occurredAt: '2026-07-17T12:00:00Z', dedupeKey: 'end-10432' },
+  ],
+});
+if (batch.error) throw batch.error;
+for (const row of batch.data.invalid) console.error(row.index, row.error);
+```
+
+- Send `email` or `subscriberId`. Both must identify the same contact if supplied together. Choose a custom event name. Migma reserves native and connector signals, the prefixes `migma.`, `migma:`, `automation.`, `storefront.` and the origins `migma`, `connector`, `website`.
+- Give each occurrence a stable `dedupeKey` within the project and reuse it after a timeout. For a single event, `track(input, { idempotencyKey })` overrides the body key. Batches use only per-row keys. Each partial refund needs its own stable key or `properties.adjustmentId`.
+- The SDK retries only when every event has a key or explicit `occurredAt`. Without a key, Migma derives identity from the event and its timestamp. Without either, identical events count once per fixed one-hour receipt window.
+- Send 1–500 events per batch with at most 1 MiB of combined `properties`. Check `invalid` even on success. A `201` batch reports `duplicates` and per-row `stored` flags. A `202` confirms acceptance for processing, so keep the returned IDs and avoid resubmitting accepted rows.
 
 ### Sending Emails
 
@@ -490,7 +525,8 @@ the call returns a 400 error instead of an unfiltered page.
 
 ### Idempotency
 
-Write methods accept an optional trailing `CallOptions` argument carrying an
+[Custom events](#custom-events) use per-event deduplication. For writes that support response replay,
+pass an optional trailing `CallOptions` argument carrying an
 `idempotencyKey`. The key is sent as the `Idempotency-Key` header (max 100
 characters) and is scoped to your API key for 24 hours:
 
@@ -749,6 +785,7 @@ await migma.images.updateLogos('proj_abc123', {
 | `migma.previews` | `create` `get` `getStatus` `getDevice` `getSupportedDevices` `createAndWait` | [Previews](https://docs.migma.ai/api-reference/email-previews/create-email-preview) |
 | `migma.export` | `getFormats` `getStatus` `html` `pdf` `png` `klaviyo` `pushToKlaviyo` `mailchimp` `hubspot` | [Export](https://docs.migma.ai/api-reference/export/list-export-formats) |
 | `migma.domains` | `create` `list` `get` `verify` `update` `remove` `checkAvailability` `listManaged` `createManaged` `removeManaged` `provisionStream` `setup` | [Domains](https://docs.migma.ai/api-reference/domains/list-domains) |
+| `migma.events` | `track` `trackBatch` | [Events](https://docs.migma.ai/events) |
 | `migma.webhooks` | `create` `list` `get` `update` `remove` `test` `getDeliveries` `getEvents` `getStats` | [Webhooks](https://docs.migma.ai/webhooks) |
 | `migma.knowledgeBase` | `list` `add` `update` `remove` | [API Ref](https://docs.migma.ai/api-reference/introduction) |
 | `migma.images` | `add` `update` `remove` `updateLogos` | [API Ref](https://docs.migma.ai/api-reference/introduction) |

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Migma } from '../../src/migma';
+import { Migma, type AutomationProviderSetup, type AutomationRecoveryAudit } from '../../src';
 
 const ok = (data: unknown) => new Response(JSON.stringify({ success: true, data }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 afterEach(() => vi.unstubAllGlobals());
@@ -40,6 +40,33 @@ describe('automation API transport', () => {
     expect((await client.automations.metrics('flow')).data).toEqual(report);
     expect(fetch.mock.calls[0][0]).toMatch(/\/automations\/flow\/metrics$/);
   });
+  it('reads setup for a specific provider without claiming verified delivery', async () => {
+    const setup: AutomationProviderSetup = {
+      provider: 'shopify', projectId: 'brand', connection: 'registered', setupUrl: 'https://example.test/connections',
+      ownerRequired: false, deliveryVerified: false, execution: 'migma', nativeFlowAccess: 'unavailable', recovery: 'shopify_checkout',
+      checks: [{ topic: 'orders/create', event: 'ecommerce.order_placed', status: 'registered' }], next: 'Check recent events.', limitations: [],
+    };
+    const fetch = vi.fn().mockResolvedValue(ok(setup));
+    vi.stubGlobal('fetch', fetch);
+    const client = new Migma('test-key', { maxRetries: 0 });
+    expect((await client.automations.providerSetup('brand', 'shopify')).data).toEqual(setup);
+    expect(fetch.mock.calls[0][0]).toMatch(/\/automations\/provider-setup\?projectId=brand&provider=shopify$/);
+    expect(fetch.mock.calls[0][1].method).toBe('GET');
+  });
+
+  it('passes recovery constraints through the existing keyed draft generation route', async () => {
+    const fetch = vi.fn().mockImplementation(async () => ok({ jobId: 'job', status: 'queued' }));
+    vi.stubGlobal('fetch', fetch);
+    const client = new Migma('test-key', { maxRetries: 0 });
+    const checkout = { projectId: 'brand', brief: 'Help shoppers resume checkout.', recovery: 'shopify_checkout' } as const;
+    const invoice = { projectId: 'brand', brief: 'Explain how to retry a payment.', recovery: 'stripe_invoice', emailCount: 2 } as const;
+    await client.automations.generate(checkout);
+    await client.automations.generate(invoice, { idempotencyKey: 'invoice-1' });
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(Array(2).fill('https://api.migma.ai/v1/automations/generate'));
+    expect(fetch.mock.calls.map(([, request]) => JSON.parse(request.body))).toEqual([checkout, invoice]);
+    expect(fetch.mock.calls[1][1].headers['Idempotency-Key']).toBe('invoice-1');
+  });
+
   it('keeps the same idempotency key and image reference when a submission retries', async () => {
     const fetch = vi.fn().mockRejectedValueOnce(new Error('temporary network failure')).mockResolvedValueOnce(ok({ jobId: 'job', status: 'queued' }));
     vi.stubGlobal('fetch', fetch);
@@ -102,6 +129,27 @@ describe('automation API transport', () => {
     expect(fetch.mock.calls[0][1].method).toBe('POST');
     expect(fetch.mock.calls[0][1].body).toBeUndefined();
     expect(fetch.mock.calls[0][1].headers['Idempotency-Key']).toBeUndefined();
+  });
+
+  it('audits recovery without a write key and returns unsupported trigger errors', async () => {
+    const audit: AutomationRecoveryAudit = {
+      provider: 'stripe', status: 'attention', scenarios: [{ scenario: 'invoice_paid', status: 'exited', emails: 0, stoppedAt: 'wait' }],
+      issues: ['Review the payment rule.'], limitations: ['Sample events only.'],
+    };
+    const fetch = vi.fn().mockResolvedValueOnce(ok(audit)).mockResolvedValueOnce(new Response(
+      JSON.stringify({ success: false, error: 'Unsupported recovery trigger.' }), { status: 422, headers: { 'Content-Type': 'application/json' } }
+    ));
+    vi.stubGlobal('fetch', fetch);
+    const client = new Migma('test-key', { maxRetries: 1 });
+    expect((await client.automations.auditRecovery('saved/flow')).data).toEqual(audit);
+    expect(fetch.mock.calls[0][0]).toMatch(/\/automations\/saved%2Fflow\/simulation$/);
+    const request = fetch.mock.calls[0][1];
+    expect(request.method).toBe('POST');
+    expect(JSON.parse(request.body)).toEqual({ mode: 'recovery' });
+    expect(request.headers['Idempotency-Key']).toBeUndefined();
+    const unsupported = await client.automations.auditRecovery('other');
+    expect(unsupported.error).toMatchObject({ statusCode: 422, message: 'Unsupported recovery trigger.' });
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it('reuses one idempotency key across retries of every automation write', async () => {
