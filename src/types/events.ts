@@ -3,7 +3,7 @@ import type { CreateContactParams } from './contacts';
 export type CustomEventInput = {
   /** Custom names only. Native Migma and connector signals are reserved. */
   name: string;
-  /** Defaults to api. The origins migma, connector and website are reserved. */
+  /** Defaults to api. The origins migma, connector, website, shopify and stripe are reserved. */
   origin?: string;
   eventVersion?: string;
   /** When supplied together, both identifiers must match the same contact. */
