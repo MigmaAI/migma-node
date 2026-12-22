@@ -53,6 +53,25 @@ export class MigmaClient {
   }
 
   async request<T>(options: RequestOptions): Promise<MigmaResult<T>> {
+    const { data: json, error } = await this.send<T>(options);
+    if (error) return { data: null, error };
+    return { data: json.data as T, error: null };
+  }
+
+  /**
+   * For endpoints where the API returns `{ success, data, count }` and we want
+   * both the data array and the count together.
+   */
+  async requestWithCount<T>(
+    options: RequestOptions
+  ): Promise<MigmaResult<{ data: T; count: number }>> {
+    const { data: json, error } = await this.send<T>(options);
+    if (error) return { data: null, error };
+    return { data: { data: json.data as T, count: json.count ?? 0 }, error: null };
+  }
+
+  /** Sends the request, retrying network errors, 5xx and 429, and returns the successful response envelope. */
+  private async send<T>(options: RequestOptions): Promise<MigmaResult<ApiResponse<T>>> {
     const url = this.buildUrl(options.path, options.query);
     const attempts = (options.maxRetries ?? this.config.maxRetries) + 1;
 
@@ -86,7 +105,7 @@ export class MigmaClient {
           return { data: null, error };
         }
 
-        return { data: json.data as T, error: null };
+        return { data: json, error: null };
       } catch (err: unknown) {
         lastError = new MigmaError(
           err instanceof Error ? err.message : 'Network error',
@@ -102,47 +121,6 @@ export class MigmaClient {
     }
 
     return { data: null, error: lastError! };
-  }
-
-  /**
-   * For endpoints where the API returns `{ success, data, count }` and we want
-   * both the data array and the count together.
-   */
-  async requestWithCount<T>(
-    options: RequestOptions
-  ): Promise<MigmaResult<{ data: T; count: number }>> {
-    const url = this.buildUrl(options.path, options.query);
-
-    try {
-      const response = await fetch(url, {
-        method: options.method,
-        headers: { ...this.headers, ...options.headers },
-        body: options.body ? JSON.stringify(options.body) : undefined,
-      });
-
-      const json = await readJson<T>(response);
-
-      if (!response.ok || !json?.success) {
-        return {
-          data: null,
-          error: new MigmaError(failureMessage(response, json), response.status),
-        };
-      }
-
-      return {
-        data: { data: json.data as T, count: json.count ?? 0 },
-        error: null,
-      };
-    } catch (err: unknown) {
-      return {
-        data: null,
-        error: new MigmaError(
-          err instanceof Error ? err.message : 'Network error',
-          0,
-          MigmaErrorCode.NETWORK_ERROR
-        ),
-      };
-    }
   }
 
   async get<T>(
