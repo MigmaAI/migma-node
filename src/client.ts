@@ -1,6 +1,7 @@
 import { detectAgentId } from './agent-identity';
 import { MigmaError, MigmaErrorCode } from './errors';
 import type { ApiResponse, MigmaResult } from './types/common';
+import { VERSION } from './version';
 
 export interface ClientConfig {
   baseUrl: string;
@@ -44,7 +45,7 @@ export class MigmaClient {
     this.headers = {
       Authorization: `Bearer ${this.apiKey}`,
       'Content-Type': 'application/json',
-      'User-Agent': 'migma-node/1.0.0',
+      'User-Agent': `migma-node/${VERSION}`,
     };
     const agentId = detectAgentId(config.agentId);
     if (agentId) {
