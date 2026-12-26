@@ -51,6 +51,21 @@ export interface LandingPageBrand {
   address?: string;
 }
 
+/** What Migma is making for a page now, or why it could not. */
+export interface LandingPageMaking {
+  state: 'making' | 'failed';
+  startedAt: string;
+  /** 'queued' waits for its turn. */
+  stage: 'queued' | 'planning' | 'pictures' | 'layout' | 'checking';
+  /** The page already has content, which stays as it is until the new design is saved. */
+  changing: boolean;
+  idea: string | null;
+  /** The planned pictures. One has a url once it is made. */
+  pictures: Array<{ url?: string }> | null;
+  /** Set when state is 'failed'. A failed page costs nothing. */
+  error: { code: string; message: string } | null;
+}
+
 export interface LandingPage {
   id: string;
   projectId: string;
@@ -67,6 +82,12 @@ export interface LandingPage {
   publishedSpec: LandingPageSpec | null;
   brand: LandingPageBrand;
   hasUnpublishedChanges: boolean;
+  /** Set once Migma has designed the page: the design the draft shows, the one it was made from, and the one visitors see. */
+  design: { number: number; previous: number | null; published: number | null } | null;
+  /** Null when nothing is in progress. */
+  making: LandingPageMaking | null;
+  /** The design chat the page was made in, if any. */
+  conversationId: string | null;
   specVersion: number;
   publishedAt: string | null;
   firstPublishedAt: string | null;
@@ -75,7 +96,8 @@ export interface LandingPage {
 }
 
 export interface LandingPageCheck {
-  key: 'hosting' | 'owned_domain' | 'links' | 'form';
+  /** 'design' is listed only while the first design is being made, or when it failed. */
+  key: 'design' | 'hosting' | 'owned_domain' | 'links' | 'form';
   status: 'pass' | 'fail';
   message: string;
 }
@@ -109,7 +131,7 @@ export interface GenerateLandingPageParams {
 export interface UpdateLandingPageParams {
   /** null clears it. */
   name?: string | null;
-  /** The whole new draft spec; it replaces the saved draft. */
+  /** The whole new draft spec; it replaces the saved draft. Refused with LANDING_PAGE_DESIGNED on a page Migma designed. */
   spec?: LandingPageSpec;
 }
 

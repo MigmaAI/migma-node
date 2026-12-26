@@ -961,7 +961,7 @@ await migma.goals.build(plan!.id, { expectedPlanHash: plan!.planHash! });
 
 ## Landing pages
 
-`migma.landingPages` manages campaign landing pages, served at `https://migma.app/p/<id>` (`hostedUrl`). `generate` writes an on-brand draft from a brief (one email credit); `create` saves a page you wrote. Both save drafts only.
+`migma.landingPages` manages campaign landing pages, served at `https://migma.app/p/<id>` (`hostedUrl`). `generate` designs an on-brand draft from a brief (one email credit once it is made); `create` saves a page you wrote. Both save drafts only.
 
 ```typescript
 const { data: page } = await migma.landingPages.generate({
@@ -969,7 +969,9 @@ const { data: page } = await migma.landingPages.generate({
   brief: 'A page for our winter sale: 15% off with code WINTER15 until December 20.',
   links: [{ label: 'Shop the collection', url: 'https://example.com/winter' }],
 });
-const { data: detail } = await migma.landingPages.get(page!.id); // publishChecks, counters
+// Returns before the page is made, which usually takes 5 to 8 minutes. Read it every 10 seconds or so
+// until detail.design is set, or detail.making.state is 'failed' (detail.making.error.message says why).
+const { data: detail } = await migma.landingPages.get(page!.id); // design, making, publishChecks, counters
 ```
 
-Buttons must link to the brand's own domain: a verified custom sending domain (any address under its registrable domain) or the connected Shopify store; Migma addresses never count. Migma adds the logo, photos and fonts from the brand. `update` replaces the whole draft spec. `publish` needs every `publishChecks` entry to pass and counts toward the plan's live page limit; publish only when the person asks. Once published, a page never returns 404: when paused, deleted or past `endsAt`, visitors see its `ended` state. `versions` lists published versions and `metrics` returns approximate daily views and clicks. Write methods send an `Idempotency-Key`, reused across automatic retries. See [landing pages API](https://docs.migma.ai/landing-pages-api).
+Buttons must link to the brand's own domain: a verified custom sending domain (any address under its registrable domain) or the connected Shopify store; Migma addresses never count. Migma adds the logo, photos and fonts from the brand. `update` replaces the whole draft spec of a page you wrote; a page Migma designed can only be renamed, and is changed at `https://migma.ai/landing-pages/<id>`. `publish` needs every `publishChecks` entry to pass and counts toward the plan's live page limit; publish only when the person asks. Once published, a page never returns 404: when paused, deleted or past `endsAt`, visitors see its `ended` state. `versions` lists published versions and `metrics` returns approximate daily views and clicks. Write methods send an `Idempotency-Key`, reused across automatic retries. See [landing pages API](https://docs.migma.ai/landing-pages-api).
