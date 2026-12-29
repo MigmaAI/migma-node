@@ -60,8 +60,8 @@ export interface LandingPageMaking {
   /** The page already has content, which stays as it is until the new design is saved. */
   changing: boolean;
   idea: string | null;
-  /** The planned pictures. One has a url once it is made. */
-  pictures: Array<{ url?: string }> | null;
+  /** The planned pictures. One has a url once it is made, or leftOut when it could not be made. */
+  pictures: Array<{ url?: string; leftOut?: boolean }> | null;
   /** Set when state is 'failed'. A failed page costs nothing. */
   error: { code: string; message: string } | null;
 }
