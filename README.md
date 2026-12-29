@@ -969,7 +969,7 @@ const { data: page } = await migma.landingPages.generate({
   brief: 'A page for our winter sale: 15% off with code WINTER15 until December 20.',
   links: [{ label: 'Shop the collection', url: 'https://example.com/winter' }],
 });
-// Returns before the page is made, which usually takes 5 to 8 minutes. Read it every 10 seconds or so
+// Returns before the page is made, which usually takes about ten minutes. Read it every 10 seconds or so
 // until detail.design is set, or detail.making.state is 'failed' (detail.making.error.message says why).
 const { data: detail } = await migma.landingPages.get(page!.id); // design, making, publishChecks, counters
 ```
