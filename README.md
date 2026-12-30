@@ -961,7 +961,7 @@ await migma.goals.build(plan!.id, { expectedPlanHash: plan!.planHash! });
 
 ## Landing pages
 
-`migma.landingPages` manages campaign landing pages, served at `https://migma.app/p/<id>` (`hostedUrl`). `generate` designs an on-brand draft from a brief (one email credit once it is made); `create` saves a page you wrote. Both save drafts only.
+`migma.landingPages` manages campaign landing pages, served at `https://migma.app/p/<id>` (`hostedUrl`). `generate` designs an on-brand draft from a brief (five email credits once it is made); `create` saves a page you wrote. Both save drafts only.
 
 ```typescript
 const { data: page } = await migma.landingPages.generate({

@@ -37,7 +37,7 @@ export class LandingPages {
   /**
    * Migma designs a draft from a brief. Returns before it is made, which usually
    * takes about ten minutes: read get() until `design` is set or `making.state` is
-   * 'failed'. One email credit once it is made. Never publishes.
+   * 'failed'. Five email credits once it is made. Never publishes.
    */
   generate(params: GenerateLandingPageParams, options?: CallOptions) {
     return this.client.post<LandingPage>('/landing-pages/generate', { ...params }, this.keyed(options));
