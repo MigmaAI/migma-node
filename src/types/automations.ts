@@ -16,8 +16,12 @@ export interface AutomationReentryCooldown {
 export interface AutomationCancelRule {
   event: string;
   origin?: string;
-  /** Exit on the same invoice or checkout from the trigger source. Use since: 'trigger'. */
-  matchTriggerProperty?: 'invoiceId' | 'externalCheckoutId';
+  /**
+   * The field that must hold the same value on this event and the one that started the run.
+   * 'invoiceId' and 'externalCheckoutId' match the same invoice or checkout from the trigger source: use mode 'exit' and since: 'trigger'.
+   * For your own events, the path of a field they share, such as 'bookingId' or 'order.number' (up to 200 characters). It also works with 'restart'.
+   */
+  matchTriggerProperty?: string;
   /** Defaults to enrollment. Trigger uses the source event's immutable timestamp. */
   since?: 'enrollment' | 'trigger';
   mode: 'exit' | 'restart';
