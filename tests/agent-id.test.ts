@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { version } from '../package.json';
 import { Migma } from '../src/migma';
 
 const sentAgentId = async (agentId?: string) => {
@@ -54,8 +55,15 @@ describe('X-Agent-Id', () => {
 
     await cursor.domains.list();
     await codex.domains.list();
+    await cursor.transport.get('/automations');
+    await codex.transport.get('/forms');
     await cursor.domains.list();
 
-    expect(fetchMock.mock.calls.map(([, init]) => init.headers['X-Agent-Id'])).toEqual(['ai:cursor', 'ai:codex', 'ai:cursor']);
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(init.headers['User-Agent']).toBe(`migma-node/${version}`);
+    }
+    expect(fetchMock.mock.calls.map(([, init]) => init.headers['X-Agent-Id'])).toEqual([
+      'ai:cursor', 'ai:codex', 'ai:cursor', 'ai:codex', 'ai:cursor',
+    ]);
   });
 });
